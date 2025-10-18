@@ -1,0 +1,68 @@
+import cv2
+import mediapipe as mp
+
+# Inisialisasi MediaPipe
+mp_hands = mp.solutions.hands
+mp_drawing = mp.solutions.drawing_utils
+hands = mp_hands.Hands(max_num_hands=1, min_detection_confidence=0.7)
+
+# Fungsi bantu: cek jari terbuka
+def finger_states(hand_landmarks):
+    tips_ids = [4, 8, 12, 16, 20]
+    fingers = []
+
+    # Ibu jari (horizontal)
+    if hand_landmarks.landmark[4].x < hand_landmarks.landmark[3].x:
+        fingers.append(1)
+    else:
+        fingers.append(0)
+
+    # Jari lainnya (vertikal)
+    for tip in tips_ids[1:]:
+        if hand_landmarks.landmark[tip].y < hand_landmarks.landmark[tip - 2].y:
+            fingers.append(1)
+        else:
+            fingers.append(0)
+    return fingers
+
+# Fungsi klasifikasi gesture
+def classify_gesture(fingers):
+    if fingers == [1, 1, 1, 1, 1]:
+        return "Halo 🖐️"
+    elif fingers == [0, 1, 1, 0, 0]:
+        return "Perkenalkan ✌️"
+    elif fingers == [1, 0, 0, 0, 0]:
+        return "Nama saya 👍"
+    elif fingers == [0, 1, 0, 0, 1]:
+        return "Sofia 🤘"
+    elif fingers == [1, 0, 0, 0, 1]:
+        return "Senang berkenalan 🤙"
+    else:
+        return ""
+
+# Mulai webcam
+cap = cv2.VideoCapture(0)
+
+while cap.isOpened():
+    ret, frame = cap.read()
+    if not ret:
+        break
+
+    frame = cv2.flip(frame, 1)
+    rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+    result = hands.process(rgb)
+
+    if result.multi_hand_landmarks:
+        for hand_landmarks in result.multi_hand_landmarks:
+            mp_drawing.draw_landmarks(frame, hand_landmarks, mp_hands.HAND_CONNECTIONS)
+            fingers = finger_states(hand_landmarks)
+            gesture = classify_gesture(fingers)
+            if gesture:
+                cv2.putText(frame, gesture, (10, 50), cv2.FONT_HERSHEY_SIMPLEX, 1.2, (0, 255, 0), 3)
+
+    cv2.imshow("Gesture Sofia", frame)
+    if cv2.waitKey(5) & 0xFF == 27:
+        break
+
+cap.release()
+cv2.destroyAllWindows()
